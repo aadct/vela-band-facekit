@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 960px;
+  height: 1160px;
+  overflow: hidden;
+  font-family: "Nimbus Sans", "Liberation Sans", "DejaVu Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.stage {
+  position: relative;
+  width: 960px;
+  height: 1160px;
+  background:
+    radial-gradient(60% 55% at 78% 12%, rgba(255,255,255,0.65) 0%, rgba(130, 230, 255, 0.25) 45%, transparent 75%),
+    radial-gradient(50% 45% at 22% 85%, rgba(80, 240, 120, 0.28) 0%, transparent 70%),
+    linear-gradient(155deg, #062852 0%, #0a5494 34%, #1a92d8 66%, #31cfbf 100%);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 36px 46px;
+  gap: 36px;
+}
+
+/* Background decorative soft bubbles */
+.stage-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.col-left {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Mi Band 11 Capsule Device Frame (2x screen = 424x1040) */
+.band-device {
+  position: relative;
+  padding: 16px;
+  border-radius: 228px;
+  background: linear-gradient(145deg,
+    #6e7987 0%,
+    #252a31 24%,
+    #0e1115 55%,
+    #3a414a 85%,
+    #7e8997 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255,255,255,0.48),
+    inset 0 -3px 6px rgba(0,0,0,0.65),
+    0 0 0 1.5px rgba(255,255,255,0.24),
+    0 0 70px rgba(72, 232, 255, 0.28),
+    0 28px 64px rgba(0, 20, 48, 0.62),
+    0 8px 20px rgba(0, 15, 35, 0.40);
+}
+.band-device::before,
+.band-device::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 244px;
+  height: 46px;
+  z-index: -1;
+  background: linear-gradient(90deg, #101318 0%, #242932 50%, #101318 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+}
+.band-device::before { top: -32px; border-radius: 22px 22px 6px 6px; }
+.band-device::after  { bottom: -32px; border-radius: 6px 6px 22px 22px; }
+
+.band-screen-bezel {
+  position: relative;
+  width: 432px;
+  height: 1048px;
+  padding: 4px;
+  border-radius: 216px;
+  background: #020305;
+  box-shadow: inset 0 0 4px rgba(255,255,255,0.14);
+}
+
+.iframe-scale-2x {
+  width: 424px;
+  height: 1040px;
+  border-radius: 212px;
+  overflow: hidden;
+  position: relative;
+}
+.iframe-scale-2x iframe {
+  width: 212px;
+  height: 520px;
+  border: none;
+  transform: scale(2);
+  transform-origin: top left;
+}
+/* Subtle 2.5D curved glass sheen over the hardware screen */
+.glass-glare-2x {
+  position: absolute;
+  inset: 0;
+  border-radius: 212px;
+  background: linear-gradient(125deg,
+    rgba(255,255,255,0.16) 0%,
+    rgba(255,255,255,0.03) 26%,
+    rgba(255,255,255,0.0) 27%);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.col-right {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  height: 1080px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title-card {
+  width: 100%;
+  padding: 18px 22px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.82), rgba(215,244,255,0.62));
+  border: 1px solid rgba(255,255,255,0.85);
+  box-shadow: 0 10px 28px rgba(4, 34, 72, 0.30), inset 0 1.5px 0 rgba(255,255,255,0.95);
+}
+.title-card h1 {
+  font-size: 24px;
+  font-weight: 700;
+  color: #05223e;
+  margin-bottom: 4px;
+}
+.title-card p {
+  font-size: 13.5px;
+  color: #164869;
+  line-height: 1.4;
+}
+
+/* 1:1 Secondary State Preview */
+.mini-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.mini-label {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.22);
+  border: 1px solid rgba(255,255,255,0.55);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+.band-mini {
+  padding: 9px;
+  border-radius: 115px;
+  background: linear-gradient(145deg, #56606c, #171a1f 55%, #48505a);
+  box-shadow:
+    inset 0 1px 2px rgba(255,255,255,0.4),
+    0 18px 36px rgba(0, 22, 52, 0.45);
+}
+.band-mini-inner {
+  width: 212px;
+  height: 520px;
+  border-radius: 106px;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px #000;
+}
+.band-mini-inner iframe {
+  width: 212px;
+  height: 520px;
+  border: none;
+}
+
+.spec-card {
+  width: 100%;
+  padding: 16px 20px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.78), rgba(208,242,255,0.56));
+  border: 1px solid rgba(255,255,255,0.82);
+  box-shadow: 0 10px 26px rgba(4, 34, 72, 0.28), inset 0 1.5px 0 rgba(255,255,255,0.95);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.spec-card .spec-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #062847;
+}
+.spec-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #0d3a5c;
+  line-height: 1.35;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.d-blue { background: #1698f5; box-shadow: 0 0 6px #3cc8ff; }
+.d-green { background: #26c938; box-shadow: 0 0 6px #78ff5e; }
+.d-amber { background: #f29d18; box-shadow: 0 0 6px #ffd454; }
+.d-aqua { background: #14c9b8; box-shadow: 0 0 6px #6efff0; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <svg class="stage-bg" viewBox="0 0 960 1160" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="sb" cx="35%" cy="30%" r="65%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35"/>
+        <stop offset="60%" stop-color="#8cf4ff" stop-opacity="0.06"/>
+        <stop offset="95%" stop-color="#ffffff" stop-opacity="0.38"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="sblur"><feGaussianBlur stdDeviation="3"/></filter>
+    </defs>
+    <circle cx="840" cy="180" r="140" fill="url(#sb)" filter="url(#sblur)" opacity="0.6"/>
+    <circle cx="130" cy="960" r="170" fill="url(#sb)" filter="url(#sblur)" opacity="0.45"/>
+    <circle cx="520" cy="700" r="95" fill="url(#sb)" filter="url(#sblur)" opacity="0.45"/>
+  </svg>
+
+  <div class="col-left">
+    <div class="band-device">
+      <div class="band-screen-bezel">
+        <div class="iframe-scale-2x">
+          <iframe src="watchface.html?time=21:39&sec=48&hp=86&sleep=84&stand=7/12&hr=72&spo2=98&steps=6%20420&bat=76&date=%D0%92%D0%A1%20%E2%80%A2%2006.12"></iframe>
+          <div class="glass-glare-2x"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-right">
+    <div class="title-card">
+      <h1>Aero HP • Smart Band 11</h1>
+      <p>Автономный Frutiger Aero циферблат (212 × 520, R=106) с живыми секундами и RPG-шкалой ХП без смартфона</p>
+    </div>
+
+    <div class="mini-wrap">
+      <div class="mini-label">Масштаб 1:1 (212 × 520) • Состояние «Устал»</div>
+      <div class="band-mini">
+        <div class="band-mini-inner">
+          <iframe src="watchface.html?time=23:14&sec=19&hp=34&sleep=58&stand=3/12&hr=96&spo2=96&steps=2%20180&bat=24&date=%D0%92%D0%A1%20%E2%80%A2%2006.12"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <div class="spec-card">
+      <div class="spec-title">Что на экране и как считается ХП</div>
+      <div class="spec-row"><span class="dot d-blue"></span><span><b>Время + секунды:</b> крупный 21:39, 60-с трек и капсула :48</span></div>
+      <div class="spec-row"><span class="dot d-green"></span><span><b>Жидкая колба ХП:</b> 80+ БОДР · 30–64 УСТАЛ · &lt;30 РАЗРЯД</span></div>
+      <div class="spec-row"><span class="dot d-aqua"></span><span><b>Датчики (5 стилей):</b> Сон, Вставания, Пульс, SpO₂, Шаги, Стресс / Ккал</span></div>
+      <div class="spec-row"><span class="dot d-amber"></span><span><b>Геометрия Band 11:</b> безопасные поля под капсулу R=106 px</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

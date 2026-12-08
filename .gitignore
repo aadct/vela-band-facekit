@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+dist/
+build/
+_sheet_tmp.png
+*.bin
+*.face
+*.zip
+!docs/images/*.png
+!examples/**/assets/*.png

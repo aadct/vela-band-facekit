@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vela-band-facekit"
+version = "1.0.0"
+description = "Clean-room watchface compiler, binary format spec, and Aero HP watchface for Xiaomi Smart Band 9/10/11 (VelaOS)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "Pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+vela-facekit = "facekit.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["facekit*"]

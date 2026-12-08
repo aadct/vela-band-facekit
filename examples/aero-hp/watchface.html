@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 212px;
+  height: 520px;
+  overflow: hidden;
+  background: transparent;
+  font-family: "Nimbus Sans", "Liberation Sans", "DejaVu Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.watchface {
+  position: relative;
+  width: 212px;
+  height: 520px;
+  border-radius: 106px;
+  overflow: hidden;
+  background: linear-gradient(180deg,
+    #07438d 0%,
+    #0e6fc8 18%,
+    #25a8ee 40%,
+    #66dcff 64%,
+    #8ef4e2 82%,
+    #52d45a 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.42);
+}
+
+/* Soft Aero sky clouds, sunburst, iridescent arcs, bubbles, grass */
+.bg-svg {
+  position: absolute;
+  inset: 0;
+  width: 212px;
+  height: 520px;
+  pointer-events: none;
+}
+
+/* Soft subtle inner glass edge highlight on the capsule */
+.capsule-rim {
+  position: absolute;
+  inset: 1px;
+  border-radius: 105px;
+  pointer-events: none;
+  box-shadow:
+    inset 0 2px 6px rgba(255,255,255,0.55),
+    inset 0 -3px 8px rgba(10,75,35,0.35);
+  z-index: 20;
+}
+
+/* Reusable Aero Frosted Glass Card (no flat opaque sticker boxes inside!) */
+.glass-card {
+  position: relative;
+  border-radius: 24px;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.78) 0%,
+    rgba(235,250,255,0.56) 55%,
+    rgba(182,232,255,0.38) 100%);
+  backdrop-filter: blur(10px) saturate(1.35);
+  border: 1px solid rgba(255,255,255,0.75);
+  box-shadow:
+    0 6px 14px rgba(4, 48, 92, 0.28),
+    0 1px 2px rgba(4, 48, 92, 0.18),
+    inset 0 1.5px 0 rgba(255,255,255,0.95),
+    inset 0 -2px 5px rgba(120, 215, 255, 0.40);
+  overflow: hidden;
+}
+
+/* Diagonal soft polished glass reflection (NOT a horizontal cut) */
+.glass-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(122deg,
+    rgba(255,255,255,0.0) 0%,
+    rgba(255,255,255,0.0) 44%,
+    rgba(255,255,255,0.28) 44.5%,
+    rgba(255,255,255,0.05) 70%,
+    rgba(255,255,255,0.0) 71%);
+  pointer-events: none;
+}
+
+/* Upper-third soft dome gloss for pills/buttons (fades cleanly ABOVE text!) */
+.aero-gloss-cap {
+  position: absolute;
+  top: 1.5px;
+  left: 5px;
+  right: 5px;
+  height: 36%;
+  border-radius: 999px;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.82) 0%,
+    rgba(255,255,255,0.28) 65%,
+    rgba(255,255,255,0.0) 100%);
+  pointer-events: none;
+}
+
+.aero-orb-gloss {
+  position: absolute;
+  top: 2px;
+  left: 16%;
+  right: 16%;
+  height: 33%;
+  border-radius: 50%;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.88) 0%,
+    rgba(255,255,255,0.30) 60%,
+    rgba(255,255,255,0.0) 100%);
+  pointer-events: none;
+}
+
+/* Top Dome */
+.top-battery {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.72) 0%,
+    rgba(196,238,255,0.52) 100%);
+  border: 1px solid rgba(255,255,255,0.78);
+  box-shadow: 0 2px 6px rgba(3, 38, 82, 0.25), inset 0 1px 0 rgba(255,255,255,0.95);
+  z-index: 5;
+}
+.top-battery .bat-txt {
+  font-size: 11px;
+  font-weight: 700;
+  color: #062542;
+  letter-spacing: 0.2px;
+}
+.bt-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a8ffff, #0099ff 65%, #0055aa 100%);
+  box-shadow: 0 0 5px rgba(0, 210, 255, 0.9);
+}
+
+.top-date {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 24px;
+  padding: 0 12px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.78) 0%,
+    rgba(210,242,255,0.56) 100%);
+  border: 1px solid rgba(255,255,255,0.82);
+  box-shadow: 0 3px 8px rgba(4, 42, 88, 0.22), inset 0 1px 0 rgba(255,255,255,0.95);
+  z-index: 5;
+  white-space: nowrap;
+}
+.top-date span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #072848;
+  letter-spacing: 0.4px;
+}
+
+/* Time + Seconds Card */
+.time-card {
+  position: absolute;
+  top: 78px;
+  left: 12px;
+  width: 188px;
+  height: 114px;
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  z-index: 5;
+}
+.time-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  line-height: 1;
+  margin-top: 2px;
+}
+.time-hm {
+  font-size: 50px;
+  font-weight: 700;
+  color: #05223e;
+  letter-spacing: -1.5px;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.85), 0 3px 8px rgba(10, 75, 130, 0.18);
+}
+
+.sec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+.sec-track {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  border-radius: 999px;
+  background: rgba(12, 62, 110, 0.18);
+  border: 1px solid rgba(255,255,255,0.72);
+  box-shadow: inset 0 2px 4px rgba(4, 42, 82, 0.28), 0 1px 0 rgba(255,255,255,0.65);
+  overflow: hidden;
+}
+.sec-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1ea7ff 0%, #2ce4ff 65%, #b8ffff 100%);
+  box-shadow: 0 0 8px rgba(44, 228, 255, 0.75);
+}
+.sec-fill::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  right: 3px;
+  height: 38%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0));
+}
+.sec-pill {
+  position: relative;
+  min-width: 56px;
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #32b4ff 0%, #0b7ae0 56%, #0552ab 100%);
+  border: 1px solid rgba(7, 72, 148, 0.65);
+  box-shadow:
+    0 3px 7px rgba(5, 58, 128, 0.35),
+    inset 0 1px 0 rgba(255,255,255,0.85),
+    inset 0 -3px 6px rgba(105, 225, 255, 0.65);
+}
+.sec-pill span {
+  position: relative;
+  z-index: 2;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(0, 38, 92, 0.65);
+}
+
+/* Centerpiece HP Hero Orb (overlapping HP card top border, like reference!) */
+.hp-orb {
+  position: absolute;
+  top: 201px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 82%,
+    #a8ff6e 0%,
+    #3de078 28%,
+    #0aa99d 64%,
+    #075e78 100%);
+  box-shadow:
+    0 6px 14px rgba(4, 65, 68, 0.42),
+    0 0 14px rgba(72, 245, 160, 0.45),
+    inset 0 0 7px rgba(4, 64, 68, 0.65),
+    inset 0 1.5px 2px rgba(255,255,255,0.85),
+    inset 0 -5px 8px rgba(175, 255, 130, 0.55);
+  z-index: 9;
+}
+.hp-orb.state-warn {
+  background: radial-gradient(circle at 50% 82%,
+    #ffe86e 0%,
+    #ffad26 32%,
+    #e0670a 68%,
+    #782a07 100%);
+  box-shadow:
+    0 6px 14px rgba(85, 36, 4, 0.45),
+    0 0 14px rgba(255, 180, 60, 0.48),
+    inset 0 0 7px rgba(90, 32, 4, 0.65),
+    inset 0 1.5px 2px rgba(255,255,255,0.85),
+    inset 0 -5px 8px rgba(255, 235, 140, 0.55);
+}
+.hp-orb.state-crit {
+  background: radial-gradient(circle at 50% 82%,
+    #ff98a8 0%,
+    #ff3b5c 35%,
+    #c7123c 70%,
+    #660622 100%);
+  box-shadow:
+    0 6px 14px rgba(85, 4, 24, 0.45),
+    0 0 14px rgba(255, 70, 100, 0.52),
+    inset 0 0 7px rgba(90, 4, 24, 0.65),
+    inset 0 1.5px 2px rgba(255,255,255,0.85),
+    inset 0 -5px 8px rgba(255, 180, 195, 0.55);
+}
+.hp-orb svg {
+  position: relative;
+  z-index: 2;
+  filter: drop-shadow(0 1px 3px rgba(0, 45, 40, 0.55));
+}
+
+/* HP Card */
+.hp-card {
+  position: absolute;
+  top: 224px;
+  left: 12px;
+  width: 188px;
+  height: 146px;
+  padding: 28px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  z-index: 6;
+}
+.hp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  z-index: 2;
+}
+.hp-val-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.hp-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0b4c5e;
+  margin-right: 1px;
+}
+.hp-num {
+  font-size: 26px;
+  font-weight: 700;
+  color: #05263d;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgba(255,255,255,0.8);
+}
+.hp-max {
+  font-size: 11px;
+  font-weight: 600;
+  color: #275e78;
+}
+
+.hp-badge {
+  position: relative;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #52df28 0%, #1d9a0e 58%, #0e6b05 100%);
+  border: 1px solid rgba(12, 92, 6, 0.72);
+  box-shadow:
+    0 2px 6px rgba(12, 86, 10, 0.34),
+    inset 0 1px 0 rgba(255,255,255,0.85),
+    inset 0 -3px 5px rgba(165, 255, 115, 0.55);
+}
+.hp-badge.state-warn {
+  background: linear-gradient(180deg, #ffbe2e 0%, #de7304 58%, #a64600 100%);
+  border-color: rgba(125, 56, 0, 0.75);
+  box-shadow: 0 2px 6px rgba(125, 56, 0, 0.34), inset 0 1px 0 rgba(255,255,255,0.85), inset 0 -3px 5px rgba(255,220,120,0.55);
+}
+.hp-badge.state-crit {
+  background: linear-gradient(180deg, #ff6b82 0%, #d92244 58%, #a60d2c 100%);
+  border-color: rgba(125, 10, 32, 0.72);
+  box-shadow: 0 2px 6px rgba(125, 10, 32, 0.32), inset 0 1px 0 rgba(255,255,255,0.85), inset 0 -3px 5px rgba(255,175,190,0.55);
+}
+.hp-badge span {
+  position: relative;
+  z-index: 2;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1px 1.5px rgba(0, 42, 12, 0.65);
+}
+
+/* Liquid Aero HP Glass Tube */
+.hp-tube {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  border-radius: 999px;
+  padding: 2px;
+  background: linear-gradient(180deg, rgba(10, 56, 94, 0.22), rgba(255,255,255,0.38));
+  border: 1px solid rgba(255,255,255,0.82);
+  box-shadow:
+    inset 0 2px 5px rgba(5, 42, 74, 0.32),
+    0 2px 5px rgba(8, 56, 102, 0.18);
+  overflow: hidden;
+  z-index: 2;
+}
+.hp-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #16c79a 0%, #37e26e 55%, #a8ff3e 100%);
+  box-shadow: 0 0 10px rgba(72, 240, 120, 0.72), inset 0 -2px 4px rgba(180, 255, 140, 0.65);
+  overflow: hidden;
+}
+.hp-fill.state-warn {
+  background: linear-gradient(90deg, #ff7b1c 0%, #ffbe26 60%, #ffe66b 100%);
+  box-shadow: 0 0 10px rgba(255, 185, 45, 0.72), inset 0 -2px 4px rgba(255, 240, 160, 0.65);
+}
+.hp-fill.state-crit {
+  background: linear-gradient(90deg, #c41038 0%, #ff3d5a 65%, #ff8fa3 100%);
+  box-shadow: 0 0 10px rgba(255, 65, 95, 0.72), inset 0 -2px 4px rgba(255, 180, 195, 0.65);
+}
+.hp-fill-gloss {
+  position: absolute;
+  top: 1px;
+  left: 3px;
+  right: 3px;
+  height: 36%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.82), rgba(255,255,255,0.12) 70%, transparent);
+}
+.micro-bubble {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.92), rgba(255,255,255,0.22));
+}
+.hp-ticks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-evenly;
+  pointer-events: none;
+}
+.hp-ticks i {
+  width: 1px;
+  height: 100%;
+  background: rgba(255,255,255,0.32);
+}
+
+/* HP Breakdown Drivers (Sleep + Stand — no stress/food) */
+.hp-drivers {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255,255,255,0.55);
+  position: relative;
+  z-index: 2;
+}
+.driver-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0b3452;
+}
+.driver-item b {
+  font-weight: 700;
+  color: #041d36;
+}
+
+/* Lower Dome Sensor Pills */
+.metrics-row1 {
+  position: absolute;
+  top: 380px;
+  left: 12px;
+  width: 188px;
+  display: flex;
+  gap: 8px;
+  z-index: 6;
+}
+.metric-pill {
+  position: relative;
+  flex: 1;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 21px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.78) 0%,
+    rgba(225,248,255,0.56) 55%,
+    rgba(182,238,248,0.42) 100%);
+  border: 1px solid rgba(255,255,255,0.82);
+  box-shadow:
+    0 5px 12px rgba(4, 48, 72, 0.28),
+    inset 0 1.5px 0 rgba(255,255,255,0.95),
+    inset 0 -2px 5px rgba(155, 235, 255, 0.40);
+  overflow: hidden;
+}
+.jewel-orb {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 2px 5px rgba(0, 35, 60, 0.30),
+    inset 0 0 4px rgba(0, 0, 0, 0.25),
+    inset 0 1px 1px rgba(255,255,255,0.85);
+}
+.jewel-hr {
+  background: radial-gradient(circle at 50% 80%, #ff9ea8 0%, #ff3b5c 45%, #b30d2f 100%);
+}
+.jewel-spo2 {
+  background: radial-gradient(circle at 50% 80%, #9effff 0%, #14b8ff 45%, #0763b5 100%);
+}
+.jewel-steps {
+  background: radial-gradient(circle at 50% 80%, #c8ff7a 0%, #41cc2b 45%, #168010 100%);
+}
+.metric-txt {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  position: relative;
+  z-index: 2;
+}
+.metric-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: #05223d;
+  font-variant-numeric: tabular-nums;
+}
+.metric-lbl {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #1f5470;
+}
+
+/* Bottom Centered Steps Pill (safe inside bottom 106px curve!) */
+.metrics-row2 {
+  position: absolute;
+  top: 430px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 146px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: linear-gradient(180deg,
+    rgba(255,255,255,0.80) 0%,
+    rgba(225,252,235,0.58) 58%,
+    rgba(165,240,185,0.44) 100%);
+  border: 1px solid rgba(255,255,255,0.85);
+  box-shadow:
+    0 5px 12px rgba(6, 58, 22, 0.30),
+    inset 0 1.5px 0 rgba(255,255,255,0.95),
+    inset 0 -2px 5px rgba(155, 255, 175, 0.45);
+  overflow: hidden;
+  z-index: 6;
+}
+.steps-right {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  position: relative;
+  z-index: 2;
+}
+.steps-num {
+  font-size: 15px;
+  font-weight: 700;
+  color: #05281c;
+  font-variant-numeric: tabular-nums;
+}
+.steps-lbl {
+  font-size: 10px;
+  font-weight: 600;
+  color: #1b5e38;
+}
+</style>
+</head>
+<body>
+<div class="watchface" id="wf">
+  <svg class="bg-svg" viewBox="0 0 212 520" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="sunGlow" cx="78%" cy="12%" r="48%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+        <stop offset="22%" stop-color="#e8fbff" stop-opacity="0.65"/>
+        <stop offset="55%" stop-color="#6ce2ff" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="#25a8ee" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="softBlur" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="6"/>
+      </filter>
+      <filter id="arcBlur" x="-40%" y="-40%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="3.5"/>
+      </filter>
+      <filter id="bubbleBlur" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="1.4"/>
+      </filter>
+      <linearGradient id="rainbowArc" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#7cffff" stop-opacity="0.0"/>
+        <stop offset="30%" stop-color="#ffffff" stop-opacity="0.72"/>
+        <stop offset="55%" stop-color="#7ef9c8" stop-opacity="0.58"/>
+        <stop offset="80%" stop-color="#ff9cf0" stop-opacity="0.45"/>
+        <stop offset="100%" stop-color="#70d8ff" stop-opacity="0.0"/>
+      </linearGradient>
+      <radialGradient id="bubbleBody" cx="35%" cy="30%" r="68%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.48"/>
+        <stop offset="45%" stop-color="#a8f0ff" stop-opacity="0.10"/>
+        <stop offset="82%" stop-color="#48cfff" stop-opacity="0.16"/>
+        <stop offset="96%" stop-color="#ffffff" stop-opacity="0.62"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+      </radialGradient>
+      <linearGradient id="grassGrad1" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="#0d6e1f"/>
+        <stop offset="55%" stop-color="#2cc737"/>
+        <stop offset="100%" stop-color="#a2ff45"/>
+      </linearGradient>
+      <linearGradient id="grassGrad2" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="#138c28"/>
+        <stop offset="60%" stop-color="#53e642"/>
+        <stop offset="100%" stop-color="#c6ff5e"/>
+      </linearGradient>
+      <radialGradient id="dropGrad" cx="45%" cy="68%" r="60%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+        <stop offset="45%" stop-color="#9ff7ff" stop-opacity="0.22"/>
+        <stop offset="85%" stop-color="#ffffff" stop-opacity="0.42"/>
+        <stop offset="100%" stop-color="#0b6e88" stop-opacity="0.18"/>
+      </radialGradient>
+    </defs>
+
+    <!-- Sunburst & soft clouds -->
+    <rect width="212" height="520" fill="url(#sunGlow)"/>
+    <g filter="url(#softBlur)" opacity="0.68">
+      <ellipse cx="164" cy="72" rx="44" ry="16" fill="#ffffff"/>
+      <ellipse cx="140" cy="78" rx="30" ry="13" fill="#e6fbff"/>
+      <ellipse cx="42" cy="108" rx="34" ry="12" fill="#d9f7ff" opacity="0.5"/>
+    </g>
+
+    <!-- Iridescent Aero light arcs -->
+    <g filter="url(#arcBlur)" opacity="0.75">
+      <path d="M -25 268 Q 95 150 245 210" fill="none" stroke="url(#rainbowArc)" stroke-width="14"/>
+      <path d="M -20 282 Q 100 168 242 226" fill="none" stroke="url(#rainbowArc)" stroke-width="5"/>
+      <path d="M -15 352 Q 112 292 240 345" fill="none" stroke="url(#rainbowArc)" stroke-width="9" opacity="0.55"/>
+    </g>
+    <path d="M -25 270 Q 95 152 245 212" fill="none" stroke="#ffffff" stroke-opacity="0.38" stroke-width="1.5"/>
+    <path d="M -20 282 Q 100 168 242 226" fill="none" stroke="#9effeb" stroke-opacity="0.45" stroke-width="1"/>
+
+    <!-- Soft translucent bubbles (NO hard wire outlines) -->
+    <g>
+      <circle cx="38" cy="112" r="46" fill="url(#bubbleBody)" filter="url(#bubbleBlur)"/>
+      <ellipse cx="22" cy="90" rx="14" ry="7" transform="rotate(-32 22 90)" fill="#ffffff" opacity="0.55" filter="url(#bubbleBlur)"/>
+
+      <circle cx="176" cy="236" r="52" fill="url(#bubbleBody)" filter="url(#bubbleBlur)"/>
+      <ellipse cx="158" cy="210" rx="15" ry="7" transform="rotate(-30 158 210)" fill="#ffffff" opacity="0.48" filter="url(#bubbleBlur)"/>
+
+      <circle cx="52" cy="348" r="34" fill="url(#bubbleBody)" filter="url(#bubbleBlur)"/>
+      <ellipse cx="40" cy="332" rx="9" ry="4.5" transform="rotate(-30 40 332)" fill="#ffffff" opacity="0.48" filter="url(#bubbleBlur)"/>
+
+      <circle cx="152" cy="382" r="24" fill="url(#bubbleBody)" filter="url(#bubbleBlur)"/>
+      <circle cx="164" cy="128" r="14" fill="#ffffff" opacity="0.24" filter="url(#softBlur)"/>
+      <circle cx="34" cy="242" r="18" fill="#c6f8ff" opacity="0.22" filter="url(#softBlur)"/>
+    </g>
+
+    <!-- Lush bottom grass blades -->
+    <g>
+      <rect x="0" y="472" width="212" height="52" fill="#18962c" opacity="0.55" filter="url(#softBlur)"/>
+      <!-- Back layer grass -->
+      <path d="M-8 525 Q 4 468 20 436 Q 18 478 24 525 Z" fill="url(#grassGrad1)"/>
+      <path d="M12 525 Q 24 460 40 442 Q 32 482 36 525 Z" fill="url(#grassGrad2)"/>
+      <path d="M28 525 Q 42 475 56 452 Q 48 492 52 525 Z" fill="url(#grassGrad1)"/>
+      <path d="M50 525 Q 64 470 76 446 Q 70 488 74 525 Z" fill="url(#grassGrad2)"/>
+      <path d="M74 525 Q 88 474 96 454 Q 94 492 98 525 Z" fill="url(#grassGrad1)"/>
+      <path d="M96 525 Q 108 468 118 446 Q 116 488 120 525 Z" fill="url(#grassGrad2)"/>
+      <path d="M118 525 Q 130 472 142 452 Q 136 490 142 525 Z" fill="url(#grassGrad1)"/>
+      <path d="M140 525 Q 152 464 168 442 Q 158 486 164 525 Z" fill="url(#grassGrad2)"/>
+      <path d="M162 525 Q 178 468 192 438 Q 182 484 188 525 Z" fill="url(#grassGrad1)"/>
+      <path d="M184 525 Q 198 465 216 432 Q 204 480 212 525 Z" fill="url(#grassGrad2)"/>
+      <!-- Front crisp bright blades on bottom curve -->
+      <path d="M18 525 Q 34 486 48 468 Q 42 498 46 525 Z" fill="url(#grassGrad2)" opacity="0.92"/>
+      <path d="M70 525 Q 82 484 94 468 Q 90 500 94 525 Z" fill="url(#grassGrad2)" opacity="0.90"/>
+      <path d="M114 525 Q 124 484 134 466 Q 132 500 138 525 Z" fill="url(#grassGrad2)" opacity="0.90"/>
+      <path d="M156 525 Q 168 482 182 462 Q 174 496 180 525 Z" fill="url(#grassGrad2)" opacity="0.92"/>
+    </g>
+
+    <!-- Soft natural water droplets near grass (no dark outline) -->
+    <g>
+      <ellipse cx="46" cy="488" rx="6" ry="4.5" fill="url(#dropGrad)"/>
+      <circle cx="44" cy="486.8" r="1.4" fill="#ffffff" opacity="0.95"/>
+      <ellipse cx="164" cy="482" rx="7" ry="5" fill="url(#dropGrad)"/>
+      <circle cx="161.5" cy="480.4" r="1.6" fill="#ffffff" opacity="0.95"/>
+      <ellipse cx="106" cy="498" rx="4.5" ry="3.2" fill="url(#dropGrad)"/>
+      <circle cx="104.5" cy="497" r="1" fill="#ffffff" opacity="0.95"/>
+    </g>
+  </svg>
+
+  <!-- Top Dome: Battery + Date -->
+  <div class="top-battery">
+    <svg width="15" height="10" viewBox="0 0 18 11" fill="none">
+      <rect x="0.8" y="1" width="14" height="9" rx="2.5" stroke="#08365c" stroke-width="1.4" fill="rgba(255,255,255,0.4)"/>
+      <rect x="15.3" y="3.5" width="2" height="4" rx="0.8" fill="#08365c"/>
+      <rect x="2.2" y="2.4" width="10.2" height="6.2" rx="1.4" fill="#1fc848" id="batBar"/>
+    </svg>
+    <span class="bat-txt" id="batTxt">76%</span>
+    <span class="bt-dot"></span>
+  </div>
+
+  <div class="top-date">
+    <span id="dateTxt">ВС • 06.12</span>
+  </div>
+
+  <!-- Time + Seconds Glass Card -->
+  <div class="glass-card time-card">
+    <div class="time-main">
+      <span class="time-hm" id="timeHm">21:39</span>
+    </div>
+    <div class="sec-row">
+      <div class="sec-track">
+        <div class="sec-fill" id="secFill" style="width: 80%;"></div>
+      </div>
+      <div class="sec-pill">
+        <div class="aero-gloss-cap"></div>
+        <span id="secTxt">:48</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlapping 3D Glass HP Orb -->
+  <div class="hp-orb" id="hpOrb">
+    <div class="aero-orb-gloss"></div>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+      <path d="M12 20.4C12 20.4 4.2 15.2 4.2 9.4C4.2 6.8 6.2 4.8 8.7 4.8C10.2 4.8 11.4 5.5 12 6.6C12.6 5.5 13.8 4.8 15.3 4.8C17.8 4.8 19.8 6.8 19.8 9.4C19.8 15.2 12 20.4 12 20.4Z"
+            fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M7.6 10.6H9.9L11.1 8.1L12.8 13.1L14.1 10.6H16.4"
+            stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <!-- HP Hero Glass Card -->
+  <div class="glass-card hp-card">
+    <div class="hp-head">
+      <div class="hp-val-wrap">
+        <span class="hp-tag">HP</span>
+        <span class="hp-num" id="hpNum">86</span>
+        <span class="hp-max">/100</span>
+      </div>
+      <div class="hp-badge" id="hpBadge">
+        <div class="aero-gloss-cap"></div>
+        <span id="hpStateTxt">БОДР</span>
+      </div>
+    </div>
+
+    <div class="hp-tube">
+      <div class="hp-fill" id="hpFill" style="width: 86%;">
+        <div class="hp-fill-gloss"></div>
+        <div class="micro-bubble" style="width:6px;height:6px;left:22%;top:6px;"></div>
+        <div class="micro-bubble" style="width:4px;height:4px;left:54%;top:9px;"></div>
+        <div class="micro-bubble" style="width:5px;height:5px;left:78%;top:5px;"></div>
+      </div>
+      <div class="hp-ticks"><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="hp-drivers">
+      <div class="driver-item">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+          <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" fill="#2c7be5" stroke="#083c78" stroke-width="1.4"/>
+        </svg>
+        <span>Сон <b id="sleepTxt">84%</b></span>
+      </div>
+      <div class="driver-item">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="5.5" r="2.5" fill="#18a878" stroke="#084f3a" stroke-width="1.3"/>
+          <path d="M12 9.5V15.5M12 15.5L9.2 20.5M12 15.5L14.8 20.5M8.5 12H15.5" stroke="#084f3a" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Встав <b id="standTxt">7/12</b></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lower Sensor Pills -->
+  <div class="metrics-row1">
+    <div class="metric-pill">
+      <div class="aero-gloss-cap"></div>
+      <div class="jewel-orb jewel-hr">
+        <div class="aero-orb-gloss"></div>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="position:relative;z-index:2">
+          <path d="M12 20s-7-4.7-7-10.2C5 7.3 6.9 5.5 9.2 5.5c1.3 0 2.3.7 2.8 1.6.5-.9 1.5-1.6 2.8-1.6C17.1 5.5 19 7.3 19 9.8 19 15.3 12 20 12 20Z" fill="#ffffff"/>
+        </svg>
+      </div>
+      <div class="metric-txt">
+        <span class="metric-val" id="hrTxt">72</span>
+        <span class="metric-lbl">уд/мин</span>
+      </div>
+    </div>
+
+    <div class="metric-pill">
+      <div class="aero-gloss-cap"></div>
+      <div class="jewel-orb jewel-spo2">
+        <div class="aero-orb-gloss"></div>
+        <span style="position:relative;z-index:2;color:#fff;font-size:9px;font-weight:700;">O₂</span>
+      </div>
+      <div class="metric-txt">
+        <span class="metric-val" id="spo2Txt">98%</span>
+        <span class="metric-lbl">SpO₂</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="metrics-row2">
+    <div class="aero-gloss-cap"></div>
+    <div class="jewel-orb jewel-steps">
+      <div class="aero-orb-gloss"></div>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="position:relative;z-index:2">
+        <ellipse cx="8.8" cy="9.2" rx="2.6" ry="4.2" transform="rotate(-12 8.8 9.2)" fill="#ffffff"/>
+        <circle cx="9.6" cy="15.4" r="1.8" fill="#ffffff"/>
+        <ellipse cx="15.2" cy="12.6" rx="2.5" ry="4.0" transform="rotate(10 15.2 12.6)" fill="#ffffff" opacity="0.92"/>
+        <circle cx="14.5" cy="18.5" r="1.7" fill="#ffffff" opacity="0.92"/>
+      </svg>
+    </div>
+    <div class="steps-right">
+      <span class="steps-num" id="stepsTxt">6 420</span>
+      <span class="steps-lbl">шагов</span>
+    </div>
+  </div>
+
+  <div class="capsule-rim"></div>
+</div>
+
+<script>
+const p = new URLSearchParams(location.search);
+if (p.has("time")) document.getElementById("timeHm").textContent = p.get("time");
+if (p.has("sec")) {
+  const s = Math.max(0, Math.min(59, Number(p.get("sec"))));
+  document.getElementById("secTxt").textContent = ":" + String(s).padStart(2, "0");
+  document.getElementById("secFill").style.width = Math.max(4, Math.round((s / 60) * 100)) + "%";
+}
+if (p.has("date")) document.getElementById("dateTxt").textContent = p.get("date");
+if (p.has("bat")) {
+  const b = Math.max(1, Math.min(100, Number(p.get("bat"))));
+  document.getElementById("batTxt").textContent = b + "%";
+  document.getElementById("batBar").setAttribute("width", (11.2 * b / 100).toFixed(1));
+  if (b <= 20) document.getElementById("batBar").setAttribute("fill", "#ff3b5c");
+  else if (b <= 30) document.getElementById("batBar").setAttribute("fill", "#ffaa1d");
+}
+if (p.has("hp")) {
+  const hp = Math.max(0, Math.min(100, Number(p.get("hp"))));
+  document.getElementById("hpNum").textContent = hp;
+  document.getElementById("hpFill").style.width = Math.max(6, hp) + "%";
+  const orb = document.getElementById("hpOrb");
+  const badge = document.getElementById("hpBadge");
+  const fill = document.getElementById("hpFill");
+  const st = document.getElementById("hpStateTxt");
+  if (hp < 30) {
+    orb.classList.add("state-crit"); badge.classList.add("state-crit"); fill.classList.add("state-crit");
+    st.textContent = "РАЗРЯД";
+  } else if (hp < 65) {
+    orb.classList.add("state-warn"); badge.classList.add("state-warn"); fill.classList.add("state-warn");
+    st.textContent = "УСТАЛ";
+  } else {
+    st.textContent = p.get("badge") || "БОДР";
+  }
+}
+if (p.has("sleep")) document.getElementById("sleepTxt").textContent = p.get("sleep") + "%";
+if (p.has("stand")) document.getElementById("standTxt").textContent = p.get("stand");
+if (p.has("hr")) document.getElementById("hrTxt").textContent = p.get("hr");
+if (p.has("spo2")) document.getElementById("spo2Txt").textContent = p.get("spo2") + "%";
+if (p.has("steps")) document.getElementById("stepsTxt").textContent = p.get("steps");
+</script>
+</body>
+</html>
