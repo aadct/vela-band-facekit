@@ -1,5 +1,5 @@
 -- Aero HP Core Engine for Xiaomi Smart Band 11 (212x520, R=106, VelaOS / LVGL Lua)
--- Continuous smoothstep HP model (zero sudden jumps), verified Vela dataman keys, background render guard
+-- Smooth time-filtered HP model (EMA + slew cap, rest-HR tracking, sentinel-safe dataman)
 
 return function(presetSlots)
     local lvgl = require("lvgl")
@@ -23,8 +23,14 @@ return function(presetSlots)
         (presetSlots and presetSlots[3]) or "steps",
     }
 
-    local MOVE_WINDOW_SEC = 240
+    local MOVE_WINDOW_SEC = 180
+    local REST_COOLDOWN_SEC = 120
     local HP_RECALC_MIN_GAP_SEC = 2
+    local HP_BG_MIN_GAP_SEC = 10
+    local HP_TAU_SEC = 480
+    local HP_MAX_RATE_PER_SEC = 0.025
+    local REST_HR_TAU_SEC = 180
+    local BOOT_SETTLE_SEC = 6
 
     local fontCache = {}
     local function font(size)
@@ -65,8 +71,10 @@ return function(presetSlots)
         stand = 0,
         standProgress = nil,
         hr = nil,
+        hrTs = 0,
         hrMin = nil,
         stress = nil,
+        stressTs = 0,
         calories = nil,
         calProgress = nil,
         spo2 = nil,
@@ -77,7 +85,19 @@ return function(presetSlots)
         vitalityToday = nil,
         prevSteps = nil,
         moveLog = {},
+        lastMoveTs = -9999,
+        restHr = nil,
+        bootTs = 0,
+        hpSmooth = nil,
+        lastSmoothTs = 0,
+        hpSettled = false,
+        hadSleep = false,
+        lastSleepPct = nil,
+        sleepSettleUntil = 0,
+        lastTod = nil,
+        monoSec = 0,
         hp = 20,
+        targetHp = 20,
         sleepTxt = "Сон --",
         screenOn = true,
         lastHpSec = -1,
@@ -86,19 +106,40 @@ return function(presetSlots)
     local function nowSec()
         if os and type(os.time) == "function" then
             local ok_t, t = pcall(os.time)
-            if ok_t and type(t) == "number" then return t end
+            if ok_t and type(t) == "number" and t > 0 then
+                return t
+            end
+        end
+        if state.hour and state.minute then
+            local tod = state.hour * 3600 + state.minute * 60 + (state.second or 0)
+            if state.lastTod ~= nil then
+                local d = tod - state.lastTod
+                if d < -43200 then d = d + 86400 end
+                if d > 0 then state.monoSec = state.monoSec + d end
+            elseif state.monoSec == 0 then
+                state.monoSec = 1
+            end
+            state.lastTod = tod
+            return state.monoSec
         end
         return 0
     end
 
     local function recentStepCount(ts)
         if ts <= 0 then return 0 end
-        while #state.moveLog > 0 and (ts - state.moveLog[1].t) > MOVE_WINDOW_SEC do
+        while #state.moveLog > 0 and ((ts - state.moveLog[1].t) > MOVE_WINDOW_SEC or state.moveLog[1].t > ts or #state.moveLog > 120) do
             table.remove(state.moveLog, 1)
         end
         local sum = 0
         for _, e in ipairs(state.moveLog) do sum = sum + e.d end
         return sum
+    end
+
+    local function expDecay(dt, tau)
+        if dt <= 0 or tau <= 0 then return 0 end
+        local ratio = dt / tau
+        if ratio >= 30 then return 1 end
+        return 1 - (2.718281828 ^ (-ratio))
     end
 
     local function clamp(v, lo, hi)
@@ -192,24 +233,24 @@ return function(presetSlots)
         return effPct, txt
     end
 
-    local function computeHP(sleepPct)
+    local function computeHP(sleepPct, ts, dt)
         -- 1) Nonlinear sleep curve: 5 + 75 * r^1.85 (continuous per-minute curve)
         local base
         if sleepPct ~= nil then
-            local r = clamp(sleepPct / 100, 0, 1.05)
+            local r = clamp(sleepPct / 100, 0, 1.03)
             base = 5 + 75 * (r ^ 1.85)
         else
             base = 40
         end
 
-        -- 2) Smooth activity + standing bonus (max +16) using user goals when available
+        -- 2) Smooth activity + standing bonus (normalized budget so ceiling stays near ~100)
         local stepRatio = state.stepProgress and (state.stepProgress / 100) or (state.steps / 8000)
         local calRatio = state.calProgress and (state.calProgress / 100) or (state.calories and (state.calories / 350) or 0)
         local exRatio = state.exerciseMin and (state.exerciseMin / 30) or 0
         local actDrive = math.max(stepRatio, calRatio, exRatio * 0.85, 0)
-        local activityBonus = 11 * (1 - (2.718281828 ^ (-1.4 * actDrive)))
+        local activityBonus = 10 * (1 - (2.718281828 ^ (-1.35 * actDrive)))
         local standRatio = state.standProgress or clamp((state.stand / 12) * 100, 0, 100)
-        local standBonus = 5 * smoothstep(standRatio, 0, 100)
+        local standBonus = 4.5 * smoothstep(standRatio, 0, 100)
         local vitBonus = state.vitalityToday and (2.5 * smoothstep(state.vitalityToday, 0, 15)) or 0
 
         -- 3) Smooth daytime sedentary penalty (gradual 11:00 -> 16:00, fades smoothly across 0..4.5 stands)
@@ -218,40 +259,62 @@ return function(presetSlots)
             local dayHours = state.hour + (state.minute or 0) / 60
             local timeFactor = smoothstep(dayHours, 11.0, 16.0)
             local standDeficit = 1 - smoothstep(state.stand, 0, 4.5)
-            idlePenalty = 8 * timeFactor * standDeficit
+            idlePenalty = 7.5 * timeFactor * standDeficit
         end
 
-        -- 4) Smooth rest/motion transition across 20..80 steps in 4 min (no 59->60 step cliff)
-        local recent4m = recentStepCount(nowSec())
-        local restWeight = 1 - smoothstep(recent4m, 20, 80)
-        local hrRestPen = 0
-        local hrLoadPen = 0
+        -- 4) Track resting HR EMA only at genuine rest so starting/stopping a walk never causes a +/-15 HP jump
+        local recent3m = recentStepCount(ts)
+        if recent3m >= 15 and ts > 0 then
+            state.lastMoveTs = ts
+        end
+        local restHrBase = state.hrMin and clamp(state.hrMin + 22, 74, 84) or 78
+        local isMoving = (recent3m >= 15) or (ts > 0 and (ts - state.lastMoveTs) < REST_COOLDOWN_SEC)
         if state.hr then
-            if state.hr > 66 then
-                hrRestPen = math.min(26, (state.hr - 66) * 0.65) * restWeight
-            end
-            if state.hr > 155 then
-                hrLoadPen = math.min(16, (state.hr - 155) * 0.45) * (1 - restWeight)
+            if state.restHr == nil then
+                state.restHr = state.hr
+            elseif ts > 0 and state.bootTs > 0 and (ts - state.bootTs) <= 60 and recent3m >= 25 then
+                -- If watchface booted mid-walk, avoid locking walking HR into resting baseline
+                state.restHr = math.min(state.restHr, restHrBase + 2)
+            elseif not isMoving and dt > 0 then
+                state.restHr = state.restHr + (state.hr - state.restHr) * expDecay(dt, REST_HR_TAU_SEC)
             end
         end
 
-        -- 5) Continuous curves for min resting HR, stress index, SpO2, recovery time
+        local hrRestPen = 0
+        if state.restHr and state.restHr > restHrBase then
+            hrRestPen = 14 * smoothstep(state.restHr, restHrBase, restHrBase + 32)
+        end
+
+        local loadWeight = smoothstep(recent3m, 15, 60)
+        local hrLoadPen = 0
+        if state.hr and state.hr > 155 then
+            hrLoadPen = 16 * smoothstep(state.hr, 155, 190) * loadWeight
+        end
+
+        -- 5) Continuous curves for min resting HR, stress index (gradual stale decay 1..2h), SpO2, recovery time
         local minHrPen = state.hrMin and (12 * smoothstep(state.hrMin, 58, 82)) or 0
-        local stressPen = state.stress and (18 * smoothstep(state.stress, 38, 95)) or 0
+        local stressPen = 0
+        if state.stress then
+            local ageWeight = 1
+            if ts > 0 and state.stressTs > 0 and ts > state.stressTs then
+                ageWeight = 1 - smoothstep(ts - state.stressTs, 3600, 7200)
+            end
+            stressPen = 16 * smoothstep(state.stress, 40, 95) * ageWeight
+        end
         local spo2Pen = state.spo2 and (20 * (1 - smoothstep(state.spo2, 89, 96))) or 0
         local recoveryPen = state.recoveryHours and (12 * smoothstep(state.recoveryHours, 0, 36)) or 0
 
         local hrvAdj = 0
         if state.sleepHRV == 1 then
-            hrvAdj = -8
+            hrvAdj = -7
         elseif state.sleepHRV == 3 then
-            hrvAdj = 3
+            hrvAdj = 2.5
         end
         local qualPenalty = (state.sleepQuality == 1) and 5 or 0
 
         local raw = base + activityBonus + standBonus + vitBonus + hrvAdj
             - idlePenalty - hrRestPen - hrLoadPen - minHrPen - stressPen - spo2Pen - recoveryPen - qualPenalty
-        return math.floor(clamp(raw, 0, 100) + 0.5)
+        return clamp(raw, 0, 100)
     end
 
     local function metricView(id)
@@ -513,42 +576,92 @@ return function(presetSlots)
     end
 
     local lastTier = ""
-    local function refreshHP(force)
-        if not state.screenOn or not ui.hpTitle then return end
+    local function updateHPState(force)
         local ts = nowSec()
-        if force or state.lastHpSec < 0 or ts <= 0 or (ts - state.lastHpSec) >= HP_RECALC_MIN_GAP_SEC then
-            state.lastHpSec = ts
-            local sleepPct, sleepTxt = resolveSleep()
-            state.sleepTxt = sleepTxt
-            state.hp = computeHP(sleepPct)
-
-            setTxt(ui.hpTitle, string.format("HP %d/100", state.hp))
-            local fw = math.max(10, math.floor((state.hp / 100) * 158 + 0.5))
-            setW(ui.hpFill, fw)
-
-            local tier = (state.hp < 30) and "crit" or ((state.hp < 65) and "warn" or "ok")
-            if tier ~= lastTier then
-                lastTier = tier
-                if tier == "crit" then
-                    ui.hpFill:set({ bg_color = 0xff3d5a })
-                    setSrc(ui.hpOrb, asset("orb_hp_red.png"))
-                    setSrc(ui.hpBadge, asset("badge_crit.png"))
-                    setTxt(ui.hpBadgeLbl, "НИЗКИЙ")
-                elseif tier == "warn" then
-                    ui.hpFill:set({ bg_color = 0xffbe26 })
-                    setSrc(ui.hpOrb, asset("orb_hp_amber.png"))
-                    setSrc(ui.hpBadge, asset("badge_warn.png"))
-                    setTxt(ui.hpBadgeLbl, "УСТАЛ")
-                else
-                    ui.hpFill:set({ bg_color = 0x37e26e })
-                    setSrc(ui.hpOrb, asset("orb_hp_green.png"))
-                    setSrc(ui.hpBadge, asset("badge_ok.png"))
-                    setTxt(ui.hpBadgeLbl, "БОДР")
-                end
-            end
-
-            setTxt(ui.driversLbl, string.format("%s  •  Встав %d/12", sleepTxt, state.stand))
+        if ts > 0 and state.bootTs == 0 then
+            state.bootTs = ts
         end
+        local minGap = state.screenOn and HP_RECALC_MIN_GAP_SEC or HP_BG_MIN_GAP_SEC
+        if not force and state.lastHpSec >= 0 and ts > 0 and (ts - state.lastHpSec) < minGap then
+            return false
+        end
+
+        local dt = 0
+        if ts > 0 and state.lastSmoothTs > 0 then
+            dt = ts - state.lastSmoothTs
+            if dt < 0 then dt = 0 end
+        end
+        state.lastHpSec = ts
+
+        local sleepPct, sleepTxt = resolveSleep()
+        state.sleepTxt = sleepTxt
+        local targetHp = computeHP(sleepPct, ts, dt)
+        state.targetHp = targetHp
+
+        local sleepSnapped = false
+        if sleepPct ~= nil then
+            if not state.hadSleep then
+                state.hadSleep = true
+                sleepSnapped = true
+            elseif state.lastSleepPct ~= nil and math.abs(sleepPct - state.lastSleepPct) >= 10 then
+                state.sleepSettleUntil = (ts > 0) and (ts + 8) or 0
+                sleepSnapped = true
+            end
+            state.lastSleepPct = sleepPct
+        end
+
+        local inBootWindow = (ts <= 0) or (state.bootTs <= 0) or ((ts - state.bootTs) <= BOOT_SETTLE_SEC)
+        local inSleepSettle = (ts > 0 and state.sleepSettleUntil > 0 and ts <= state.sleepSettleUntil)
+
+        if state.hpSmooth == nil or not state.hpSettled or sleepSnapped or inSleepSettle then
+            state.hpSmooth = targetHp
+            if not inBootWindow then
+                state.hpSettled = true
+            end
+        elseif dt > 0 then
+            local delta = (targetHp - state.hpSmooth) * expDecay(dt, HP_TAU_SEC)
+            local maxStep = HP_MAX_RATE_PER_SEC * dt
+            delta = clamp(delta, -maxStep, maxStep)
+            state.hpSmooth = clamp(state.hpSmooth + delta, 0, 100)
+        end
+
+        if ts > 0 then
+            state.lastSmoothTs = ts
+        end
+        state.hp = math.floor(clamp(state.hpSmooth, 0, 100) + 0.5)
+        return true
+    end
+
+    local function refreshHP(force)
+        updateHPState(force)
+        if not state.screenOn or not ui.hpTitle then return end
+
+        setTxt(ui.hpTitle, string.format("HP %d/100", state.hp))
+        local fw = math.max(10, math.floor((state.hp / 100) * 158 + 0.5))
+        setW(ui.hpFill, fw)
+
+        local tier = (state.hp < 30) and "crit" or ((state.hp < 65) and "warn" or "ok")
+        if tier ~= lastTier then
+            lastTier = tier
+            if tier == "crit" then
+                ui.hpFill:set({ bg_color = 0xff3d5a })
+                setSrc(ui.hpOrb, asset("orb_hp_red.png"))
+                setSrc(ui.hpBadge, asset("badge_crit.png"))
+                setTxt(ui.hpBadgeLbl, "НИЗКИЙ")
+            elseif tier == "warn" then
+                ui.hpFill:set({ bg_color = 0xffbe26 })
+                setSrc(ui.hpOrb, asset("orb_hp_amber.png"))
+                setSrc(ui.hpBadge, asset("badge_warn.png"))
+                setTxt(ui.hpBadgeLbl, "УСТАЛ")
+            else
+                ui.hpFill:set({ bg_color = 0x37e26e })
+                setSrc(ui.hpOrb, asset("orb_hp_green.png"))
+                setSrc(ui.hpBadge, asset("badge_ok.png"))
+                setTxt(ui.hpBadgeLbl, "БОДР")
+            end
+        end
+
+        setTxt(ui.driversLbl, string.format("%s  •  Встав %d/12", state.sleepTxt, state.stand))
         refreshSlots()
     end
 
@@ -592,32 +705,52 @@ return function(presetSlots)
         subInt("healthSleepHRV", 1, 3, function(v) state.sleepHRV = v; refreshHP(true) end)
         subInt("healthSleepTarget", 1, 24, function(v) if v then state.sleepTarget = v; refreshHP(true) end end)
 
-        subInt("healthStandCount", 0, 24, function(v) if v then state.stand = v; refreshHP(true) end end)
-        subInt("healthStandProgress", 0, 200, function(v) state.standProgress = v; refreshHP(false) end)
-        subInt("healthHeartRate", 25, 240, function(v) state.hr = v; refreshHP(false) end)
-        subInt("healthHeartRateMin", 25, 200, function(v) state.hrMin = v; refreshHP(true) end)
+        subInt("healthStandCount", 0, 24, function(v) if v ~= nil then state.stand = v; refreshHP(true) end end)
+        subInt("healthStandProgress", 0, 200, function(v) if v ~= nil then state.standProgress = v; refreshHP(false) end end)
+        subInt("healthHeartRate", 25, 240, function(v)
+            if v ~= nil then
+                state.hr = v
+                state.hrTs = nowSec()
+                refreshHP(false)
+            end
+        end)
+        subInt("healthHeartRateMin", 25, 200, function(v) if v ~= nil then state.hrMin = v; refreshHP(true) end end)
 
         -- Official Vela stress key is healthPressureIndex; keep healthStress as passive fallback
-        subInt("healthPressureIndex", 1, 100, function(v) state.stress = v; refreshHP(false) end)
-        subInt("healthStress", 1, 100, function(v) if v and not state.stress then state.stress = v; refreshHP(false) end end)
+        subInt("healthPressureIndex", 1, 100, function(v)
+            if v ~= nil then
+                state.stress = v
+                state.stressTs = nowSec()
+                refreshHP(false)
+            end
+        end)
+        subInt("healthStress", 1, 100, function(v)
+            if v ~= nil and state.stress == nil then
+                state.stress = v
+                state.stressTs = nowSec()
+                refreshHP(false)
+            end
+        end)
 
-        subInt("healthCalorie", 0, 10000, function(v) state.calories = v; refreshHP(false) end)
-        subInt("healthCalorieProgress", 0, 200, function(v) state.calProgress = v; refreshHP(false) end)
-        subInt("healthOxygenSpO2", 50, 100, function(v) state.spo2 = v; refreshHP(false) end)
+        subInt("healthCalorie", 0, 10000, function(v) if v ~= nil then state.calories = v; refreshHP(false) end end)
+        subInt("healthCalorieProgress", 0, 200, function(v) if v ~= nil then state.calProgress = v; refreshHP(false) end end)
+        subInt("healthOxygenSpO2", 50, 100, function(v) if v ~= nil then state.spo2 = v; refreshHP(false) end end)
 
-        subInt("healthStepProgress", 0, 500, function(v) state.stepProgress = v; refreshHP(false) end)
-        subInt("healthExerciseDuration", 0, 1440, function(v) state.exerciseMin = v; refreshHP(false) end)
-        subInt("healthMiscRecoveryTime", 0, 200, function(v) state.recoveryHours = v; refreshHP(true) end)
-        subInt("healthMiscTodayVitalityValue", 0, 500, function(v) state.vitalityToday = v; refreshHP(false) end)
+        subInt("healthStepProgress", 0, 500, function(v) if v ~= nil then state.stepProgress = v; refreshHP(false) end end)
+        subInt("healthExerciseDuration", 0, 1440, function(v) if v ~= nil then state.exerciseMin = v; refreshHP(false) end end)
+        subInt("healthMiscRecoveryTime", 0, 200, function(v) if v ~= nil then state.recoveryHours = v; refreshHP(true) end end)
+        subInt("healthMiscTodayVitalityValue", 0, 500, function(v) if v ~= nil then state.vitalityToday = v; refreshHP(false) end end)
 
         subInt("healthStepCount", 0, 500000, function(v)
-            if v then
+            if v ~= nil then
                 local ts = nowSec()
                 if state.prevSteps ~= nil then
                     local delta = v - state.prevSteps
                     if delta > 0 and ts > 0 then
                         state.moveLog[#state.moveLog + 1] = { t = ts, d = delta }
-                        recentStepCount(ts)
+                        if recentStepCount(ts) >= 15 then
+                            state.lastMoveTs = ts
+                        end
                     elseif delta < 0 then
                         state.moveLog = {}
                     end
