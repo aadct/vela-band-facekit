@@ -92,3 +92,19 @@ def test_aero_hp_build_end_to_end(tmp_path: Path) -> None:
     assert res["tap_records"] == 25
     assert Path(res["out_bin"]).read_bytes() == Path(res["out_face"]).read_bytes()
     assert Path(res["out_zip"]).exists()
+
+
+def test_aero_assets_have_clean_corners() -> None:
+    assets_dir = AERO_DIR / "assets"
+    for p in sorted(assets_dir.glob("*.png")):
+        im = Image.open(p).convert("RGBA")
+        w, h = im.size
+        corners = [
+            im.getpixel((0, 0))[3],
+            im.getpixel((w - 1, 0))[3],
+            im.getpixel((0, h - 1))[3],
+            im.getpixel((w - 1, h - 1))[3],
+        ]
+        assert corners == [0, 0, 0, 0], f"{p.name} has non-zero corner alpha: {corners}"
+    core = (AERO_DIR / "aero_core.lua").read_text("utf-8")
+    assert "0x07438d" not in core, "Unrounded blue root background would bleed in Style/carousel preview"
